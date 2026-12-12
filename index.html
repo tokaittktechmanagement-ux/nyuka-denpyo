@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>入荷伝票の報告</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* 工具チェックアプリと同じ見た目（鋼のグレー板・黒・赤） */
+:root{color-scheme:light dark;
+ --bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#22272b);--ink:light-dark(#111,#eef1f3);
+ --mut:light-dark(#5a636b,#9aa4ad);--line:light-dark(#b9c2c9,#3a4147);--red:#e8251a;--redink:#fff;
+ --sel:light-dark(#111,#eef1f3);--selink:light-dark(#fff,#111);--new:light-dark(#fff4d6,#3b3220)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:16px 16px 80px}
+h1{font-size:22px;line-height:1.2;margin:4px 0 4px;font-weight:800}
+.sub{font-size:13px;color:var(--mut);margin:0 0 12px}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.step{font-size:13px;font-weight:800;color:var(--red);margin:0 0 6px}
+label.l{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+select,input,button,textarea{font:inherit;font-size:16px;color:inherit}
+select,input[type=text],input[type=number],textarea{width:100%;min-height:46px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+textarea{min-height:80px}
+button{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+.dark{background:var(--sel);color:var(--selink);border-color:var(--sel);font-weight:600}
+button:disabled{opacity:.35;cursor:default}
+.redbtn{background:var(--red);color:var(--redink);border:0;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{flex:1 1 auto}
+.chips button[aria-pressed=true]{background:var(--sel);color:var(--selink);border-color:var(--sel);font-weight:600}
+.cam{width:100%;height:110px;font-size:22px;border-radius:16px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.photos figure{margin:0;position:relative}
+.photos img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.photos button{position:absolute;top:4px;right:4px;min-height:32px;width:32px;padding:0;border-radius:50%;font-size:16px}
+.read{width:100%;margin-top:10px;min-height:52px}
+.items .it{display:grid;grid-template-columns:1fr 76px 64px 40px;gap:6px;margin-top:6px}
+.items .it button{padding:0}
+.items .head{display:grid;grid-template-columns:1fr 76px 64px 40px;gap:6px;font-size:12px;color:var(--mut)}
+.addrow{width:100%;margin-top:8px}
+.who{font-size:13px;color:var(--mut)}
+.who b{display:block;font-size:17px;color:var(--ink)}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.msg{min-height:22px;font-size:14px;color:var(--red);margin:8px 0 0}
+.send{width:100%;min-height:64px;font-size:20px;border-radius:14px}
+.filled{background:var(--new)!important}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(520px,92vw);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog pre{white-space:pre-wrap;font:14px/1.6 "Noto Sans JP",system-ui,sans-serif;background:var(--bg);padding:10px;border-radius:8px}
+.tag{display:inline-block;font-size:12px;background:var(--red);color:var(--redink);border-radius:6px;padding:1px 6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<main>
+<h1>入荷伝票の報告 <span class="tag">試作</span></h1>
+<p class="sub">伝票の写真をとって、品名をひとこと入れて送るだけ。<br>工事名・メーカー・数量などは、あとで会社のパソコンが写真から読み取って一覧にします。</p>
+
+<section class="pan">
+ <p class="step">① 伝票の写真</p>
+ <input type="file" id="file" accept="image/*" capture="environment" multiple hidden>
+ <button class="cam redbtn" id="camBtn">📷 写真をとる</button>
+ <div class="photos" id="photos"></div>
+ <p class="hint">伝票の字が読めるように、まっすぐ・明るいところで。何枚でもOK。</p>
+</section>
+
+<section class="pan">
+ <p class="step">② 品名（ひとことでOK）</p>
+ <input type="text" id="hinmei" placeholder="例：がいし、ハンガー他">
+ <p class="hint">くわしい品名と数量は写真から読み取るので、ざっくりで大丈夫です。</p>
+</section>
+
+<section class="pan">
+ <div class="who">受け取った人<b id="whoName">（LINE WORKSの名前が自動で入ります）</b></div>
+ <input type="text" id="whoInput" placeholder="名前" hidden style="margin-top:6px">
+ <p class="msg" id="msg" role="status"></p>
+ <button class="send redbtn" id="sendBtn">送る</button>
+</section>
+</main>
+
+<dialog id="dlg">
+ <p style="margin-top:0" id="dlgHead"></p>
+ <pre id="preview"></pre>
+ <button class="dark" id="dlgClose" style="width:100%">閉じる</button>
+</dialog>
+
+<script src="https://static.worksmobile.net/static/wm/woff/edge/3.6/sdk.js"></script>
+<script>
+/* ===== 設定（準備ができたら入れる） ===== */
+const GAS_URL="https://script.google.com/macros/s/AKfycbwiwxbuiIoXRoZo3IvH6txpPDHvPgsc_8fcTs5qBiAeEoyIRe1tZfnnD0CTRufc9u9q/exec";   // Googleの受け取り口のURL（https://script.google.com/macros/s/…/exec）。空なら試作（送らない）
+const KEY="nk781b0pov3uyz0c";       // 合言葉（受け取り口と同じ文字）
+const WOFF_ID="";   // LINE WORKSでWOFFを登録したときのID
+/* ====================================== */
+const $=id=>document.getElementById(id);
+let photos=[];   // {file,url}
+let me={name:"",id:""};
+let busy=false;
+
+// 名前：LINE WORKSから開いたら自動。ふつうのブラウザなら手で入れる（覚えておく）
+(async function(){
+  try{
+    if(WOFF_ID&&window.woff){await woff.init({woffId:WOFF_ID});const pf=await woff.getProfile();me={name:pf.displayName,id:pf.userId};$("whoName").textContent=me.name;return;}
+  }catch(err){console.warn(err);}
+  $("whoName").textContent="";$("whoInput").hidden=false;$("whoInput").value=localStorage.getItem("nyuka_who")||"";
+})();
+
+$("camBtn").onclick=()=>$("file").click();
+$("file").onchange=e=>{[...e.target.files].forEach(f=>photos.push({file:f,url:URL.createObjectURL(f)}));e.target.value="";drawPhotos();};
+function drawPhotos(){
+  $("photos").innerHTML="";
+  photos.forEach((p,i)=>{const f=document.createElement("figure");f.innerHTML=`<img src="${p.url}" alt="伝票の写真${i+1}"><button aria-label="この写真を消す">✕</button>`;
+   f.querySelector("button").onclick=()=>{photos.splice(i,1);drawPhotos();};$("photos").appendChild(f);});
+  $("camBtn").textContent=photos.length?"📷 もう1枚とる":"📷 写真をとる";
+}
+
+// 写真を小さくする（長いほう1600ピクセル。字が読める大きさ）
+function shrink(p){return new Promise((ok,ng)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height));
+  const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",0.85));};img.onerror=ng;img.src=p.url;});}
+
+function show(head,body){$("dlgHead").innerHTML=head;$("preview").textContent=body;$("dlg").showModal();}
+
+$("sendBtn").onclick=async()=>{
+  if(busy)return;
+  const who=me.name||$("whoInput").value.trim();
+  const why=[];
+  if(!photos.length)why.push("伝票の写真");
+  if(!$("hinmei").value.trim())why.push("品名");
+  if(!who)why.push("名前");
+  if(why.length){$("msg").textContent="まだ入っていません："+why.join("・");return;}
+  if(!me.name)localStorage.setItem("nyuka_who",who);
+  const d=new Date();const ts=`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`;
+  const text=["【入荷】"+ts,"品名："+$("hinmei").value.trim(),"受け取り："+who,"写真："+photos.length+"枚"].join("\n");
+  if(!GAS_URL){$("msg").textContent="";show("<b>試作なので、まだ送っていません。</b><br>本番では、写真が会社のGoogleドライブに入り、この文がトーク（または掲示板）に届きます。",text);return;}
+  busy=true;$("sendBtn").disabled=true;$("msg").textContent="送っています…（写真が多いと少しかかります）";
+  try{
+    const pics=[];for(const p of photos)pics.push(await shrink(p));
+    const r=await fetch(GAS_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:KEY,who,userId:me.id,hinmei:$("hinmei").value.trim(),photos:pics})});
+    const j=await r.json();
+    if(!j.ok)throw new Error(j.why||"受け取り口でエラー");
+    $("msg").textContent="";
+    show("<b>送りました。</b>",text);
+    photos=[];drawPhotos();$("hinmei").value="";
+  }catch(err){
+    $("msg").textContent="送れませんでした。電波のいいところで、もう一度「送る」を押してください。（"+err.message+"）";
+  }finally{busy=false;$("sendBtn").disabled=false;}
+};
+$("dlgClose").onclick=()=>$("dlg").close();
+</script>
+</body>
+</html>
