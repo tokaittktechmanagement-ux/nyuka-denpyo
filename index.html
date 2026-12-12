@@ -30,6 +30,8 @@ button:disabled{opacity:.35;cursor:default}
 .redbtn{background:var(--red);color:var(--redink);border:0;font-weight:800}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{flex:1 1 auto}
+#nendoBtns button{min-height:64px;font-size:19px;font-weight:600}
+.chips small{display:block;font-size:13px;font-weight:400;opacity:.8;line-height:1.2}
 .chips button[aria-pressed=true]{background:var(--sel);color:var(--selink);border-color:var(--sel);font-weight:600}
 .cam{width:100%;height:110px;font-size:22px;border-radius:16px}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
@@ -72,6 +74,12 @@ dialog pre{white-space:pre-wrap;font:14px/1.6 "Noto Sans JP",system-ui,sans-seri
  <p class="hint">くわしい品名と数量は写真から読み取るので、ざっくりで大丈夫です。</p>
 </section>
 
+<section class="pan" id="nendoPan" hidden>
+ <p class="step">③ どっちの年度の材料？（3月だけ）</p>
+ <div class="chips" id="nendoBtns"></div>
+ <p class="hint">3月は今年度と来年度の材料がまじるので、えらんでください。わからないときは責任者に聞いてください。</p>
+</section>
+
 <section class="pan">
  <div class="who">受け取った人<b id="whoName">（LINE WORKSの名前が自動で入ります）</b></div>
  <input type="text" id="whoInput" placeholder="名前" hidden style="margin-top:6px">
@@ -97,6 +105,17 @@ const $=id=>document.getElementById(id);
 let photos=[];   // {file,url}
 let me={name:"",id:""};
 let busy=false;
+
+// 年度（4月〜3月。令和の年で R8 のように書く）。3月だけ、送る人がえらぶ
+const NOW=new Date();
+const MONTH=Number(new URLSearchParams(location.search).get("m"))||NOW.getMonth()+1; // ?m=3 は試験用
+const FY=(MONTH>=4?NOW.getFullYear():NOW.getFullYear()-1)-2018;  // 今の年度（令和）
+let nendo=MONTH===3?"":"R"+FY;
+if(MONTH===3){
+  $("nendoPan").hidden=false;
+  [["今年度","R"+FY],["来年度","R"+(FY+1)]].forEach(([lb,v])=>{const b=document.createElement("button");b.innerHTML=`${lb}<small>（${v}）</small>`;b.setAttribute("aria-pressed","false");
+    b.onclick=()=>{nendo=v;[...$("nendoBtns").children].forEach(x=>x.setAttribute("aria-pressed",x===b));};$("nendoBtns").appendChild(b);});
+}
 
 // 名前：LINE WORKSから開いたら自動。ふつうのブラウザなら手で入れる（覚えておく）
 (async function(){
@@ -127,21 +146,22 @@ $("sendBtn").onclick=async()=>{
   const why=[];
   if(!photos.length)why.push("伝票の写真");
   if(!$("hinmei").value.trim())why.push("品名");
+  if(!nendo)why.push("年度");
   if(!who)why.push("名前");
   if(why.length){$("msg").textContent="まだ入っていません："+why.join("・");return;}
   if(!me.name)localStorage.setItem("nyuka_who",who);
   const d=new Date();const ts=`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`;
-  const text=["【入荷】"+ts,"品名："+$("hinmei").value.trim(),"受け取り："+who,"写真："+photos.length+"枚"].join("\n");
+  const text=["【入荷】"+ts,"品名："+$("hinmei").value.trim(),"受け取り："+who,"年度："+nendo,"写真："+photos.length+"枚"].join("\n");
   if(!GAS_URL){$("msg").textContent="";show("<b>試作なので、まだ送っていません。</b><br>本番では、写真が会社のGoogleドライブに入り、この文がトーク（または掲示板）に届きます。",text);return;}
   busy=true;$("sendBtn").disabled=true;$("msg").textContent="送っています…（写真が多いと少しかかります）";
   try{
     const pics=[];for(const p of photos)pics.push(await shrink(p));
-    const r=await fetch(GAS_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:KEY,who,userId:me.id,hinmei:$("hinmei").value.trim(),photos:pics})});
+    const r=await fetch(GAS_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:KEY,who,userId:me.id,hinmei:$("hinmei").value.trim(),nendo,photos:pics})});
     const j=await r.json();
     if(!j.ok)throw new Error(j.why||"受け取り口でエラー");
     $("msg").textContent="";
     show("<b>送りました。</b>",text);
-    photos=[];drawPhotos();$("hinmei").value="";
+    photos=[];drawPhotos();$("hinmei").value="";if(MONTH===3){nendo="";[...$("nendoBtns").children].forEach(x=>x.setAttribute("aria-pressed","false"));}
   }catch(err){
     $("msg").textContent="送れませんでした。電波のいいところで、もう一度「送る」を押してください。（"+err.message+"）";
   }finally{busy=false;$("sendBtn").disabled=false;}
