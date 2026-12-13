@@ -101,12 +101,12 @@ dialog pre{white-space:pre-wrap;font:14px/1.6 "Noto Sans JP",system-ui,sans-seri
  <button class="dark" id="dlgClose" style="width:100%">閉じる</button>
 </dialog>
 
-<script src="https://static.worksmobile.net/static/wm/woff/edge/3.6/sdk.js"></script>
+<script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script>
 /* ===== 設定（準備ができたら入れる） ===== */
 const GAS_URL="https://script.google.com/macros/s/AKfycbwiwxbuiIoXRoZo3IvH6txpPDHvPgsc_8fcTs5qBiAeEoyIRe1tZfnnD0CTRufc9u9q/exec";   // Googleの受け取り口のURL（https://script.google.com/macros/s/…/exec）。空なら試作（送らない）
 const KEY="nk781b0pov3uyz0c";       // 合言葉（受け取り口と同じ文字）
-const WOFF_ID="";   // LINE WORKSでWOFFを登録したときのID
+const WOFF_ID="fhLtb3pztKfw785qVu1OZg";   // LINE WORKSでWOFFを登録したときのID（Developer Console「TTK社内アプリ」→ WOFF「入荷伝票」、2026-12-14）
 /* ====================================== */
 const $=id=>document.getElementById(id);
 let photos=[];   // {file,url}
@@ -135,7 +135,7 @@ if(MONTH===3){
 // 名前：LINE WORKSから開いたら自動。ふつうのブラウザなら手で入れる（覚えておく）
 (async function(){
   try{
-    if(WOFF_ID&&window.woff){await woff.init({woffId:WOFF_ID});const pf=await woff.getProfile();me={name:pf.displayName,id:pf.userId};$("whoName").textContent=me.name;return;}
+    if(WOFF_ID&&window.woff){await woff.init({woffId:WOFF_ID});if(woff.isInClient()||woff.isLoggedIn()){const pf=await woff.getProfile();me={name:pf.displayName,id:pf.userId};$("whoName").textContent=me.name;return;}}
   }catch(err){console.warn(err);}
   $("whoName").textContent="";$("whoInput").hidden=false;$("whoInput").value=localStorage.getItem("nyuka_who")||"";
 })();
