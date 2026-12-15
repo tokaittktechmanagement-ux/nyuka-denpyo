@@ -89,7 +89,6 @@ dialog pre{white-space:pre-wrap;font:14px/1.6 "Noto Sans JP",system-ui,sans-seri
 
 <section class="pan">
  <div class="who">受け取った人<b id="whoName">（LINE WORKSの名前が自動で入ります）</b></div>
- <input type="text" id="whoInput" placeholder="名前" hidden style="margin-top:6px">
  <p class="msg" id="msg" role="status"></p>
  <button class="send redbtn" id="sendBtn">送る</button>
 </section>
@@ -132,12 +131,14 @@ if(MONTH===3){
     b.onclick=()=>{nendo=v;[...$("nendoBtns").children].forEach(x=>x.setAttribute("aria-pressed",x===b));};$("nendoBtns").appendChild(b);});
 }
 
-// 名前：LINE WORKSから開いたら自動。ふつうのブラウザなら手で入れる（覚えておく）
+// 名前：LINE WORKSから開いたら自動で入る。LINE WORKSの外（ふつうのブラウザ）では送れない（2026-12-15）
 (async function(){
   try{
     if(WOFF_ID&&window.woff){await woff.init({woffId:WOFF_ID});if(woff.isInClient()||woff.isLoggedIn()){const pf=await woff.getProfile();me={name:pf.displayName,id:pf.userId};$("whoName").textContent=me.name;return;}}
   }catch(err){console.warn(err);}
-  $("whoName").textContent="";$("whoInput").hidden=false;$("whoInput").value=localStorage.getItem("nyuka_who")||"";
+  $("whoName").textContent="LINE WORKSから開いてください";
+  $("sendBtn").disabled=true;
+  $("msg").textContent="このページは、LINE WORKS の「入荷伝票を送る」ボタンから開いたときだけ送れます。";
 })();
 
 $("camBtn").onclick=()=>$("file").click();
@@ -157,15 +158,14 @@ function show(head,body){$("dlgHead").innerHTML=head;$("preview").textContent=bo
 
 $("sendBtn").onclick=async()=>{
   if(busy)return;
-  const who=me.name||$("whoInput").value.trim();
+  if(!me.name){$("msg").textContent="LINE WORKS の「入荷伝票を送る」ボタンから開いてください。";return;}
+  const who=me.name;
   const why=[];
   if(!photos.length)why.push("伝票の写真");
   if(!$("hinmei").value.trim())why.push("品名");
   if(!koji.length)why.push("工事");
   if(!nendo)why.push("年度");
-  if(!who)why.push("名前");
   if(why.length){$("msg").textContent="まだ入っていません："+why.join("・");return;}
-  if(!me.name)localStorage.setItem("nyuka_who",who);
   const d=new Date();const ts=`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`;
   const text=["【入荷】"+ts,"品名："+$("hinmei").value.trim(),"工事："+koji.join("／"),"受け取り："+who,"年度："+nendo,"写真："+photos.length+"枚"].join("\n");
   if(!GAS_URL){$("msg").textContent="";show("<b>試作なので、まだ送っていません。</b><br>本番では、写真が会社のGoogleドライブに入り、この文がトーク（または掲示板）に届きます。",text);return;}
@@ -180,7 +180,7 @@ $("sendBtn").onclick=async()=>{
     photos=[];drawPhotos();$("hinmei").value="";koji=[];drawKoji();if(MONTH===3){nendo="";[...$("nendoBtns").children].forEach(x=>x.setAttribute("aria-pressed","false"));}
   }catch(err){
     $("msg").textContent="送れませんでした。電波のいいところで、もう一度「送る」を押してください。（"+err.message+"）";
-  }finally{busy=false;$("sendBtn").disabled=false;}
+  }finally{busy=false;$("sendBtn").disabled=!me.name;}
 };
 $("dlgClose").onclick=()=>$("dlg").close();
 </script>
